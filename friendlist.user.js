@@ -230,4 +230,36 @@
                 joinBtn.addEventListener('click', () => joinPilot(pilotData));
                 actionsCol.appendChild(joinBtn);
             }
+                        const delBtn = document.createElement('button');
+            delBtn.textContent = '✕';
+            delBtn.title = 'Remove friend';
+            delBtn.style.cssText = 'background:none;border:none;color:#e57373;cursor:pointer;font-size:13px;padding:2px 4px;';
+            delBtn.addEventListener('click', () => {
+                delete lastSeen[name];
+                saveLastSeen();
+                friends.splice(idx, 1);
+                saveFriends();
+                renderList();
+            });
+            actionsCol.appendChild(delBtn);
+
+            row.appendChild(infoCol);
+            row.appendChild(actionsCol);
+            listEl.appendChild(row);
+        });
+
+        if (seenUpdated) saveLastSeen();
+
+        btn.style.background = onlineCount > 0 ? '#2e7d32' : '#1b1b1b';
+        btn.textContent = onlineCount > 0 ? `FRIENDS (${onlineCount})` : 'FRIENDS';
+    }
+
+    const initTimer = setInterval(() => {
+        if (document.body) {
+            clearInterval(initTimer);
+            setTimeout(createUI, 1500);
+        }
+    }, 500);
+})();
+
 
