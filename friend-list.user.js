@@ -1,10 +1,10 @@
 // ==UserScript==
-// @name         GeoFS FriendList by Sulayman Jahangir
+// @name         GeoFS FriendList v1.3
 // @author       Sulayman Jahangir
 // @namespace    https://github.com
-// @version      1.2
-// @description  Track online friends in GeoFS on iPad Safari and Desktop
-// @match        https://www.geo-fs.com/geofs.php?*
+// @version      1.3
+// @description  Track online friends, live flight info, last seen timestamps, and join them in GeoFS
+// @match        https://www.geo-fs.com/geofs.php*
 // @grant        none
 // ==/UserScript==
 
@@ -12,31 +12,128 @@
     'use strict';
 
     const STORAGE_KEY = 'geofs_friend_list_v1';
+    const LAST_SEEN_KEY = 'geofs_friend_last_seen_v1';
+
     let friends = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let lastSeen = JSON.parse(localStorage.getItem(LAST_SEEN_KEY) || '{}');
     let panelOpen = false;
 
     function saveFriends() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(friends));
     }
 
-    function getOnlinePilots() {
-        const names = new Set();
+    function saveLastSeen() {
+        localStorage.setItem(LAST_SEEN_KEY, JSON.stringify(lastSeen));
+    }
+
+    function formatLastSeen(timestamp) {
+        if (!timestamp) return 'Offline • Never seen';
+        const diffSec = Math.floor((Date.now() - timestamp) / 1000);
+        if (diffSec < 60) return 'Last seen: Just now';
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return `Last seen: ${diffMin}m ago`;
+        const diffHr = Math.floor(diffMin / 60);
+        if (diffHr < 24) return `Last seen: ${diffHr}h ago`;
+
+        const d = new Date(timestamp);
+        const dateStr = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+        const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        return `Last seen: ${dateStr}, ${timeStr}`;
+    }
+
+    function getOnlinePilotsMap() {
+        const pilotMap = new Map();
         try {
             if (window.multiplayer && multiplayer.users) {
-                Object.values(multiplayer.users).forEach(u => {
-                    if (u && u.callsign) names.add(u.callsign.trim());
+                Object.entries(multiplayer.users).forEach(([id, u]) => {
+                    if (!u || !u.callsign) return;
+                    const name = u.callsign.trim();
+                    const co = u.co || (u.lastUpdate && u.lastUpdate.co) || null;
+                    const acId = u.ac || (u.lastUpdate && u.lastUpdate.ac) || null;
+                    let acName = '';
+                    try {
+                        if (acId && window.geofs && geofs.aircraftList && geofs.aircraftList[acId]) {
+                            acName = geofs.aircraftList[acId].name || '';
+                        }
+                    } catch (e) {}
+
+                    pilotMap.set(name, {
+                        id: id,
+                        callsign: name,
+                        co: co,
+                        aircraft: acName,
+                        raw: u
+                    });
                 });
             }
         } catch (e) {}
+
         document.querySelectorAll('.geofs-player-list li, .geofs-list-collapsible-item').forEach(el => {
             const text = (el.textContent || '').trim();
-            if (text) names.add(text);
+            if (!text) return;
+            const cleanName = text.split(' (')[0].trim();
+            if (!pilotMap.has(cleanName)) {
+                pilotMap.set(cleanName, {
+                    id: null,
+                    callsign: cleanName,
+                    co: null,
+                    aircraft: '',
+                    domEl: el
+                });
+            } else if (!pilotMap.get(cleanName).domEl) {
+                pilotMap.get(cleanName).domEl = el;
+            }
         });
-        return Array.from(names);
+
+        return pilotMap;
     }
 
-    function isFriendOnline(friendName, onlineList) {
-        return onlineList.some(entry => entry === friendName || entry.startsWith(friendName + ' ('));
+    function joinPilot(pilotData) {
+        if (!pilotData) return;
+
+        // Method 1: Trigger GeoFS's built-in multiplayer join function if available
+        try {
+            if (pilotData.id && window.multiplayer && typeof multiplayer.join === 'function') {
+                multiplayer.join(pilotData.id);
+                return;
+            }
+        } catch (e) {}
+
+        // Method 2: Click the matching entry in GeoFS's built-in player list if present
+        try {
+            if (pilotData.domEl) {
+                pilotData.domEl.click();
+                return;
+            }
+        } catch (e) {}
+
+        // Method 3: Teleport directly to their live latitude, longitude, and altitude
+        try {
+            if (pilotData.co && pilotData.co.length >= 3 && window.geofs && geofs.aircraft && geofs.aircraft.instance) {
+                const lat = pilotData.co[0];
+                const lon = pilotData.co[1];
+                const altMeters = pilotData.co[2] + 30;
+                const heading = pilotData.co[3] || 0;
+                geofs.aircraft.instance.llaLocation = [lat, lon, altMeters];
+                if (typeof geofs.flyTo === 'function') {
+                    geofs.flyTo([lat, lon, altMeters, heading]);
+                }
+            }
+        } catch (e) {}
+    }
+
+    function formatFlightDetails(pilotData) {
+        if (!pilotData) return 'Offline';
+        const parts = [];
+        if (pilotData.aircraft) parts.push(pilotData.aircraft);
+        if (pilotData.co && pilotData.co.length >= 3) {
+            const lat = Number(pilotData.co[0]).toFixed(2);
+            const lon = Number(pilotData.co[1]).toFixed(2);
+            const altFt = Math.round(Number(pilotData.co[2]) * 3.28084);
+            parts.push(`${altFt.toLocaleString()} ft`);
+            parts.push(`${lat}, ${lon}`);
+        }
+        return parts.length > 0 ? parts.join(' • ') : 'Online in flight';
     }
 
     function createUI() {
@@ -68,8 +165,8 @@
             position: fixed;
             bottom: 84px;
             left: 12px;
-            width: 280px;
-            background: rgba(22, 24, 28, 0.95);
+            width: 310px;
+            background: rgba(22, 24, 28, 0.96);
             color: #fff;
             border: 1px solid #555;
             border-radius: 10px;
@@ -88,7 +185,7 @@
                 <input id="geofs-fl-input" type="text" placeholder="Exact callsign..." style="flex:1;padding:6px 8px;border-radius:5px;border:1px solid #555;background:#111;color:#fff;font-size:13px;" />
                 <button id="geofs-fl-add" style="padding:6px 10px;border-radius:5px;border:none;background:#2e7d32;color:#fff;font-weight:bold;cursor:pointer;">Add</button>
             </div>
-            <div id="geofs-fl-list" style="max-height:180px;overflow-y:auto;font-size:13px;"></div>
+            <div id="geofs-fl-list" style="max-height:220px;overflow-y:auto;font-size:13px;"></div>
         `;
 
         document.body.appendChild(panel);
@@ -121,7 +218,7 @@
         });
 
         renderList();
-        setInterval(renderList, 15000);
+        setInterval(renderList, 10000);
     }
 
     function renderList() {
@@ -129,44 +226,32 @@
         const btn = document.getElementById('geofs-fl-btn');
         if (!listEl || !btn) return;
 
-        const onlinePilots = getOnlinePilots();
-        let anyOnline = false;
+        const onlineMap = getOnlinePilotsMap();
+        let onlineCount = 0;
+        let seenUpdated = false;
 
         if (friends.length === 0) {
             listEl.innerHTML = '<div style="color:#999;text-align:center;padding:8px;">No friends added yet.</div>';
             btn.style.background = '#1b1b1b';
+            btn.textContent = 'FRIENDS';
             return;
         }
 
         listEl.innerHTML = '';
         friends.forEach((name, idx) => {
-            const online = isFriendOnline(name, onlinePilots);
-            if (online) anyOnline = true;
+            const pilotData = onlineMap.get(name);
+            const online = Boolean(pilotData);
+
+            if (online) {
+                onlineCount++;
+                lastSeen[name] = Date.now();
+                seenUpdated = true;
+            }
 
             const row = document.createElement('div');
-            row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:5px 4px;border-bottom:1px solid #333;';
-            row.innerHTML = `
-                <span>
-                    <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${online ? '#4caf50' : '#666'};margin-right:7px;"></span>
-                    ${name}
-                </span>
-                <button data-idx="${idx}" style="background:none;border:none;color:#e57373;cursor:pointer;font-size:12px;">Remove</button>
-            `;
-            row.querySelector('button').addEventListener('click', () => {
-                friends.splice(idx, 1);
-                saveFriends();
-                renderList();
-            });
-            listEl.appendChild(row);
-        });
+            row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:7px 4px;border-bottom:1px solid #333;gap:6px;';
 
-        btn.style.background = anyOnline ? '#2e7d32' : '#1b1b1b';
-    }
-
-    const initTimer = setInterval(() => {
-        if (document.body) {
-            clearInterval(initTimer);
-            setTimeout(createUI, 1500);
-        }
-    }, 500);
-})();
+            const infoCol = document.createElement('div');
+            infoCol.style.cssText = 'flex:1;min-width:0;';
+            infoCol.innerHTML = `
+                <div style="font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
