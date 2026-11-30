@@ -4,7 +4,7 @@
 // @version      1.3
 // @description  Track online friends, live flight info, last seen timestamps, and join them in GeoFS
 // @author       Sulayman Jahangir
-// @match        *://*://*
+// @match        https://www.geo-fs.com/geofs.php?*
 // @grant        none
 // ==/UserScript==
 
