@@ -2,9 +2,10 @@
 // @name         GeoFS FriendList by Sulayman Jahangir
 // @author       Sulayman Jahangir
 // @namespace    https://github.com
-// @version      1.1
+// @version      1.2
 // @description  Track online friends in GeoFS on iPad Safari and Desktop
-// @match        https://*://*
+// @match        *://*://*
+// @match        *://://geo-fs.com*
 // @grant        none
 // ==/UserScript==
 
@@ -42,23 +43,23 @@
     function createUI() {
         if (document.getElementById('geofs-fl-btn')) return;
 
-        const bottomBar = document.querySelector('.geofs-ui-bottom') || document.body;
-
         const btn = document.createElement('button');
         btn.id = 'geofs-fl-btn';
         btn.textContent = 'FRIENDS';
         btn.style.cssText = `
+            position: fixed;
+            bottom: 46px;
+            left: 12px;
             background: #1b1b1b;
             color: #ffffff;
-            border: 1px solid #444;
+            border: 1px solid #555;
             border-radius: 6px;
-            padding: 4px 10px;
-            margin-left: 8px;
+            padding: 6px 12px;
             font-size: 12px;
             font-weight: bold;
             cursor: pointer;
-            vertical-align: middle;
             z-index: 99999;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.5);
         `;
 
         const panel = document.createElement('div');
@@ -66,9 +67,8 @@
         panel.style.cssText = `
             display: none;
             position: fixed;
-            bottom: 52px;
-            left: 50%;
-            transform: translateX(-50%);
+            bottom: 84px;
+            left: 12px;
             width: 280px;
             background: rgba(22, 24, 28, 0.95);
             color: #fff;
@@ -93,15 +93,7 @@
         `;
 
         document.body.appendChild(panel);
-
-        if (bottomBar !== document.body) {
-            bottomBar.appendChild(btn);
-        } else {
-            btn.style.position = 'fixed';
-            btn.style.bottom = '8px';
-            btn.style.right = '140px';
-            document.body.appendChild(btn);
-        }
+        document.body.appendChild(btn);
 
         const input = document.getElementById('geofs-fl-input');
         ['keydown', 'keyup', 'keypress'].forEach(evt => {
@@ -173,9 +165,9 @@
     }
 
     const initTimer = setInterval(() => {
-        if (document.querySelector('.geofs-ui-bottom') || document.readyState === 'complete') {
+        if (document.body) {
             clearInterval(initTimer);
             setTimeout(createUI, 1500);
         }
-    }, 1000);
+    }, 500);
 })();
