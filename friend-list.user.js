@@ -4,7 +4,7 @@
 // @namespace    https://github.com
 // @version      1.3
 // @description  Track online friends, live flight info, last seen timestamps, and join them in GeoFS
-// @match        https://www.geo-fs.com/geofs.php*
+// @match        https://www.geo-fs.com/geofs.php?*
 // @grant        none
 // ==/UserScript==
 
