@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         GeoFS FriendList by Sulayman Jahangir
+// @name         GeoFS FriendList v1.4
 // @author       Sulayman Jahangir
-// @namespace    github.com
+// @namespace    https://github.com
 // @version      1.4
 // @description  Track online friends, live flight info, last seen timestamps, and join them in GeoFS
 // @match        https://www.geo-fs.com/geofs.php?*
