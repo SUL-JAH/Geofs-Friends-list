@@ -4,8 +4,7 @@
 // @namespace    https://github.com
 // @version      1.2
 // @description  Track online friends in GeoFS on iPad Safari and Desktop
-// @match        *://*://*
-// @match        *://://geo-fs.com*
+// @match        https://www.geo-fs.com/geofs.php?*
 // @grant        none
 // ==/UserScript==
 
