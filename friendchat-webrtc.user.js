@@ -121,11 +121,11 @@
         root.id = ROOT_ID;
         root.innerHTML = `
             <button id="geofs-dc-toggle" type="button"
-                style="position:fixed;right:12px;bottom:46px;z-index:2147483646;background:#5e35b1;color:#fff;border:1px solid #777;border-radius:6px;padding:7px 11px;font-weight:bold;cursor:pointer;">
+                style="position:fixed;top:12px;right:12px;z-index:2147483646;background:#5e35b1;color:#fff;border:1px solid #777;border-radius:6px;padding:7px 11px;font-weight:bold;cursor:pointer;">
                 DIRECT CHAT
             </button>
             <section id="geofs-dc-panel"
-                style="display:none;position:fixed;right:12px;bottom:84px;z-index:2147483647;width:340px;max-width:calc(100vw - 24px);height:500px;max-height:calc(100vh - 100px);box-sizing:border-box;background:#17191d;color:#fff;border:1px solid #555;border-radius:10px;padding:10px;font:13px Arial,sans-serif;">
+                style="display:none;position:fixed;top:52px;right:12px;z-index:2147483647;width:340px;max-width:calc(100vw - 24px);height:500px;max-height:calc(100vh - 64px);box-sizing:border-box;background:#17191d;color:#fff;border:1px solid #555;border-radius:10px;padding:10px;font:13px Arial,sans-serif;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                     <strong>Direct friend chat</strong>
                     <button id="geofs-dc-close" type="button" aria-label="Close">✕</button>
